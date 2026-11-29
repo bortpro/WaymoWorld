@@ -136,8 +136,15 @@ re-discovering everything. Read "World contract" and "Conventions" before changi
   If an asset is missing the game still boots: images become plain surfaces, PBR maps become flat maps, and a
   missing HDRI falls back to a flat sky plus a hemispheric fill light (`noHdri()` in `main.js`).
 - **Debug handle:** `window.__sflt = { G, scene, engine, pipelines, downgrade }` in the browser console.
-- **URL flags:** `?q=ultra|high|low` (graphics tier; also on the start screen, saved in localStorage
-  `sflt-quality`), `?touch=1|0` (force phone controls), `?ssao=1` (try SSAO, see known issues),
+- **Two renderers: HD on desktop, Classic on phones.** `index.html` is the HD Babylon.js game. `classic.html` is
+  the earlier single-file three.js game (procedural textures, no downloaded assets), restored because the HD scene
+  was laggy, looked worse than expected, or failed to load on phones. An inline script in `index.html`'s `<head>`
+  sends touch devices to `classic.html` before Babylon loads; desktop stays on HD. Both start screens have a
+  Graphics menu (Classic / HD Low / High / Ultra) that saves the choice in localStorage `sflt-gfx` and switches
+  page. Both renderers use the same server protocol, player name and client id, so they play in the same game.
+  Graphics changes in `js/` don't affect Classic; if you change the world contract, update `classic.html` too.
+- **URL flags:** `?q=classic|ultra|high|low` (graphics mode; overrides the saved choice and the phone/desktop
+  default), `?touch=1|0` (force phone controls), `?ssao=1` (try SSAO, see known issues),
   `?revdepth=1` (reverse depth buffer), `?server=ws://…` (WebSocket server).
 
 ### Module map
@@ -230,7 +237,7 @@ Other clients and the server assume these exact values. Change them only togethe
 |---|---|---|---|---|---|
 | `ultra` | 1.5× | 3 cascades × 2048, PCF high, 420 m | 4× | on (half-res) | desktop |
 | `high` | 1.25× | 3 × 2048, 420 m | 4× | off | |
-| `low` | 1.0× | 2 × 1024, PCF low, 240 m | FXAA | off | touch devices |
+| `low` | 1.0× | 2 × 1024, PCF low, 240 m | FXAA | off | (touch devices pick it only by choice; they default to Classic) |
 
 - **Low is also a memory budget.** iOS Safari drops the WebGL context once the page holds a few hundred MB of
   textures and canvases. Babylon then throws `Unable to create texture`, or the Start button never enables.
@@ -334,7 +341,8 @@ bugs here (no sunlight, SSAO noise, mirrored decal) were only visible in screens
   team before adding night or fog.
 - **Flower beds** read a little pale at grazing angles (specular on the shared `hedgeMat`).
 
-The previous single-file three.js frontend is in git history (the last version is `index.html` at commit `41cace1`).
+The previous single-file three.js frontend is now live again as `classic.html` (the default on phones, see "Two
+renderers" above). It's `index.html` from commit `41cace1` plus the Graphics menu.
 
 ## Game state
 

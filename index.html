@@ -6,6 +6,23 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <title>SF Laser Taxi</title>
+    <script>
+        // Graphics mode, decided before anything heavy loads. Phones get the Classic three.js renderer
+        // (classic.html): the HD Babylon.js scene is too much for most phone GPUs and iOS Safari's memory.
+        // Desktop gets HD. ?q=classic|low|high|ultra, or a choice saved in localStorage 'sflt-gfx' from either
+        // start screen, overrides the default; ?touch=1|0 fakes the device type.
+        (function () {
+            var p = new URLSearchParams(location.search), q = p.get('q'), saved = null;
+            try { saved = localStorage.getItem('sflt-gfx'); } catch (e) {}
+            var touch = p.has('touch') ? p.get('touch') === '1' : matchMedia('(hover: none) and (pointer: coarse)').matches;
+            var classic = q ? q === 'classic' : saved ? saved === 'classic' : touch;
+            if (!classic) return;
+            window.__sfltClassic = true;
+            p.delete('q');
+            var qs = p.toString();
+            location.replace('classic.html' + (qs ? '?' + qs : '') + location.hash);
+        })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
@@ -302,7 +319,8 @@
                 <select id="quality-select">
                     <option value="ultra">Ultra (reflections)</option>
                     <option value="high">High</option>
-                    <option value="low">Low (phones)</option>
+                    <option value="low">Low</option>
+                    <option value="classic">Classic (fast, phones)</option>
                 </select>
             </div>
             <button id="start-btn" disabled>Start</button>

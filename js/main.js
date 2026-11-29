@@ -36,7 +36,10 @@ if (G.isTouch) document.body.classList.add('touch');
 G.quality = (() => {
     const q = new URLSearchParams(location.search).get('q');
     if (QUALITY[q]) return q;
-    try { const s = localStorage.getItem('sflt-quality'); if (QUALITY[s]) return s; } catch {}
+    try {
+        const s = localStorage.getItem('sflt-gfx') || localStorage.getItem('sflt-quality');   // sflt-quality: older saves
+        if (QUALITY[s]) return s;
+    } catch {}
     return G.isTouch ? 'low' : 'ultra';
 })();
 const Q = QUALITY[G.quality];
@@ -322,7 +325,8 @@ async function main() {
     const qSel = document.getElementById('quality-select');
     qSel.value = G.quality;
     qSel.addEventListener('change', () => {
-        try { localStorage.setItem('sflt-quality', qSel.value); } catch {}
+        try { localStorage.setItem('sflt-gfx', qSel.value); } catch {}
+        // 'classic' lives on classic.html; the inline script in index.html's <head> forwards there
         const u = new URL(location.href);
         u.searchParams.delete('q');
         location.href = u.toString();
@@ -485,7 +489,8 @@ function showLoadError(text) {
     document.getElementById('start-btn').disabled = true;
 }
 
-main().catch(err => {
+// index.html is forwarding this device to classic.html: don't start loading the HD scene meanwhile
+if (!window.__sfltClassic) main().catch(err => {
     console.error(err);
     // "Unable to create texture" / null GL objects mean the WebGL context is gone (out of memory)
     if (G.contextLost || /unable to create/i.test(err.message)) {
