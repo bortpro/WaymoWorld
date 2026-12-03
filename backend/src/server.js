@@ -2,7 +2,10 @@ import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { timingSafeEqual } from 'node:crypto';
 import { WebSocketServer } from 'ws';
-import { initDb, startPersistence, queueEvent, recordJoin, dailyUsers, dbStatus, closeDb, METRICS_TZ } from './db.js';
+import {
+  initDb, startPersistence, queueEvent, recordJoin, dailyUsers, dbStatus, closeDb, METRICS_TZ,
+  recordScore, topScores,
+} from './db.js';
 
 const PORT = Number(process.env.PORT) || 8080;
 // Required to view /debug from anywhere but localhost (set it on Render).
@@ -235,13 +238,13 @@ function findEntity(id) {
   return bots.find((b) => b.id === id) ?? null;
 }
 
-function cleanName(raw, id) {
-  const name = String(raw ?? '')
+function cleanName(raw) {
+  return String(raw ?? '')
     .replace(/[^\p{L}\p{N} _.\-]/gu, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, NAME_MAX);
-  return name || `USER-${String(id % 100).padStart(2, '0')}`;
+    .slice(0, NAME_MAX)
+    .trim();
 }
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -298,6 +301,10 @@ function tryHit(shooter, target, now) {
   target.spawnedAt = now;
   shooter.hp = Math.min(MAX_HP, shooter.hp + KILL_HEAL);
   logEvent('kill', { killer: shooter.id, killerName: shooter.name, victim: target.id, victimName: target.name });
+  // All-time board: humans who picked a name (bots and default USER-NN names don't count)
+  if (!shooter.bot && !shooter.autoName && recordScore(shooter.name, shooter.kills)) {
+    broadcast({ type: 'top', top: topScores() });
+  }
   // Human victims pick their own respawn point client-side; bots respawn here.
   if (target.bot) respawnBot(target);
   broadcast({
@@ -315,7 +322,9 @@ const handlers = {
   join(ws, msg) {
     if (players.has(ws)) return;
     const p = newEntity('');
-    p.name = cleanName(msg.name, p.id);
+    const chosen = cleanName(msg.name);
+    p.name = chosen || `USER-${String(p.id % 100).padStart(2, '0')}`;
+    p.autoName = !chosen; // default names are shared by strangers, so they stay off the all-time board
     players.set(ws, p);
     // DAU counts joins; uDAU counts distinct browsers (or IPs for clients that don't send an ID).
     recordJoin(typeof msg.cid === 'string' && CLIENT_ID_RE.test(msg.cid) ? msg.cid : `ip:${ws.meta.ip}`);
@@ -515,7 +524,7 @@ wss.on('connection', (ws, req) => {
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
 
-  send(ws, { type: 'welcome', players: allEntities().map(publicPlayer) });
+  send(ws, { type: 'welcome', players: allEntities().map(publicPlayer), top: topScores() });
 
   ws.on('message', (raw) => {
     stats.msgsIn++;

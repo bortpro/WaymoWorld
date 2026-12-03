@@ -28,13 +28,26 @@ const SCHEMA = `
     joins int NOT NULL DEFAULT 1,
     PRIMARY KEY (day, uid)
   );
+  CREATE TABLE IF NOT EXISTS high_scores (
+    name_key text PRIMARY KEY,          -- lower(name): one record per username, case-insensitive
+    name text NOT NULL,                 -- as last spelled
+    kills int NOT NULL,                 -- most kills in a single session
+    updated_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS high_scores_kills_idx ON high_scores (kills DESC, updated_at);
 `;
+
+export const TOP_MAX = 50;       // all-time leaderboard entries kept in memory and sent to clients
 
 let pool = null;
 let eventQueue = [];
 let timers = [];
 let getSnapshot = null; // () => ({ stats, nextId }), supplied by the server
 const memDaily = new Map(); // day -> Map(uid -> joins), used only without a DB
+// All-time leaderboard: the top TOP_MAX high scores, best first ({ key, name, kills }).
+// Without a DB it's in memory only. pendingScores holds new highs not yet written (key -> { name, kills }).
+let top = [];
+let pendingScores = new Map();
 const status = { enabled: false, connected: false, lastFlushAt: null, lastError: null, lastErrorAt: null, droppedEvents: 0 };
 
 function fail(where, err) {
@@ -72,6 +85,11 @@ export async function initDb(url, eventLimit) {
       [eventLimit],
     );
     restored.events = rows.map((r) => ({ t: r.t.getTime(), kind: r.kind, ...r.data }));
+    const { rows: scores } = await p.query(
+      'SELECT name_key, name, kills FROM high_scores ORDER BY kills DESC, updated_at LIMIT $1',
+      [TOP_MAX],
+    );
+    top = scores.map((r) => ({ key: r.name_key, name: r.name, kills: r.kills }));
   } catch (err) {
     // Don't run against a half-working DB: periodic saves would overwrite the
     // real totals with this run's fresh counters.
@@ -91,6 +109,7 @@ export function startPersistence(snapshot) {
   if (!pool) return;
   timers = [
     setInterval(flushEvents, EVENT_FLUSH_MS),
+    setInterval(flushScores, EVENT_FLUSH_MS),
     setInterval(saveStats, STATS_SAVE_MS),
     setInterval(pruneEvents, 3600_000),
   ];
@@ -126,6 +145,60 @@ async function flushEvents() {
   } catch (err) {
     fail('flushEvents', err);
     eventQueue = batch.concat(eventQueue); // retry next flush
+  }
+}
+
+// A player's session kill count went up. Saves it if it beats their record, and
+// returns true if the all-time top list changed (so the server should broadcast it).
+export function recordScore(name, kills) {
+  const key = name.toLowerCase();
+  if (pool) {
+    const queued = pendingScores.get(key);
+    if (!queued || kills > queued.kills) pendingScores.set(key, { name, kills });
+  }
+  const entry = top.find((e) => e.key === key);
+  if (entry) {
+    if (kills <= entry.kills) return false;
+    entry.kills = kills;
+    entry.name = name;
+  } else {
+    if (top.length >= TOP_MAX && kills <= top[top.length - 1].kills) return false;
+    top.push({ key, name, kills }); // after existing ties: whoever got there first ranks higher
+  }
+  top.sort((a, b) => b.kills - a.kills); // stable
+  if (top.length > TOP_MAX) top.length = TOP_MAX;
+  return true;
+}
+
+export function topScores() {
+  return top.map(({ name, kills }) => ({ name, kills }));
+}
+
+async function flushScores() {
+  if (!pool || pendingScores.size === 0) return;
+  const batch = pendingScores;
+  pendingScores = new Map();
+  const keys = [], names = [], kills = [];
+  for (const [key, s] of batch) {
+    keys.push(key);
+    names.push(s.name);
+    kills.push(s.kills);
+  }
+  try {
+    // Only overwrite a record that this beats (the player may have scored higher in an earlier session).
+    await pool.query(
+      `INSERT INTO high_scores (name_key, name, kills)
+       SELECT * FROM unnest($1::text[], $2::text[], $3::int[])
+       ON CONFLICT (name_key) DO UPDATE SET name = EXCLUDED.name, kills = EXCLUDED.kills, updated_at = now()
+       WHERE EXCLUDED.kills > high_scores.kills`,
+      [keys, names, kills],
+    );
+  } catch (err) {
+    fail('flushScores', err);
+    for (const [key, s] of batch) { // retry next flush, keeping whichever is higher
+      const newer = pendingScores.get(key);
+      if (!newer || s.kills > newer.kills) pendingScores.set(key, s);
+    }
   }
 }
 
@@ -197,7 +270,7 @@ export async function dailyUsers(days) {
 }
 
 export function dbStatus() {
-  return { ...status, queuedEvents: eventQueue.length };
+  return { ...status, queuedEvents: eventQueue.length, queuedScores: pendingScores.size };
 }
 
 // Final flush on shutdown.
@@ -205,6 +278,7 @@ export async function closeDb() {
   if (!pool) return;
   timers.forEach(clearInterval);
   await flushEvents();
+  await flushScores();
   await saveStats();
   await pool.end().catch(() => {});
   pool = null;

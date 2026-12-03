@@ -352,6 +352,7 @@ async function main() {
     G.player.visible = false;
 
     hud.setupInput(() => downgrade(''));
+    hud.setupLeaderboard();
     document.getElementById('start-btn').addEventListener('click', startGame);
     const nameInput = document.getElementById('name-input');
     try { nameInput.value = localStorage.getItem('sflasertaxi-name') || ''; } catch {}

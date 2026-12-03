@@ -102,6 +102,11 @@ const handlers = {
     welcome(msg) {
         clearRoster();
         msg.players.forEach(addRosterPlayer);
+        G.top = msg.top || [];
+        hooks.roster();
+    },
+    top(msg) {
+        G.top = msg.top;
         hooks.roster();
     },
     joined(msg) {

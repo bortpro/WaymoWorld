@@ -273,6 +273,40 @@
         .lb-row.me .name { color: #00f0ff; font-weight: bold; }
         .lb-row .name.bot { color: #a8b0c4; font-style: italic; }
         .lb-empty { color: #889; font-size: 12px; padding: 4px 0; }
+        #lb-title { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #889; padding-bottom: 4px; }
+        #lb-rows.expanded {
+            max-height: min(50vh, 420px);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            touch-action: pan-y;
+            pointer-events: auto;
+            margin-right: -8px;
+            padding-right: 8px;
+            scrollbar-width: thin;
+        }
+        #lb-toggle {
+            display: block;
+            width: 100%;
+            margin-top: 6px;
+            padding: 6px 0 0;
+            border: none;
+            border-top: 1px solid rgba(0, 240, 255, 0.2);
+            border-radius: 0;
+            box-shadow: none;
+            transform: none;
+            background: none;
+            color: #00f0ff;
+            font: inherit;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            cursor: pointer;
+            pointer-events: auto;
+            -webkit-tap-highlight-color: transparent;
+        }
+        #lb-toggle[hidden] { display: none; }
+        #lb-toggle:hover { color: #fff; transform: none; box-shadow: none; }
+        body.touch #lb-toggle { padding-top: 8px; }
         .key {
             background: #192231;
             border: 1px solid #00f0ff;
@@ -558,7 +592,9 @@
 
     <div id="leaderboard">
         <div id="lb-online">Connecting…</div>
+        <div id="lb-title">All-time most tags</div>
         <div id="lb-rows"></div>
+        <button id="lb-toggle" type="button" aria-controls="lb-rows" hidden></button>
     </div>
 
     <div id="touch-controls">
@@ -749,6 +785,9 @@
             } catch { return null; }
         })();
         const roster = new Map();         // id -> { id, name, kills, deaths, vehicle }
+        let topScores = [];               // all-time leaderboard from the server: [{ name, kills }], best first
+        const LB_SHORT = 5;
+        let lbExpanded = false;
         const remoteVehicles = new Set(); // Vehicle instances driven by other players
 
         // Seeded RNG so every client generates the same city (laser/building collisions must agree)
@@ -2968,6 +3007,12 @@
             welcome(msg) {
                 clearRoster();
                 msg.players.forEach(addRosterPlayer);
+                topScores = msg.top || [];
+                renderLeaderboard();
+            },
+
+            top(msg) {
+                topScores = msg.top;
                 renderLeaderboard();
             },
 
@@ -3079,9 +3124,11 @@
         function renderLeaderboard() {
             const header = document.getElementById('lb-online');
             const rows = document.getElementById('lb-rows');
+            const toggle = document.getElementById('lb-toggle');
             if (!connected) {
                 header.textContent = 'Connecting…';
                 rows.replaceChildren();
+                toggle.hidden = true;
                 return;
             }
             const everyone = [...roster.values()];
@@ -3089,34 +3136,44 @@
             const nBots = everyone.length - n;
             header.textContent = `${n} player${n === 1 ? '' : 's'} online` + (nBots ? ` · ${nBots} bots` : '');
 
-            const sorted = [...roster.values()].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
-            const shown = sorted.slice(0, 10);
-            const meIndex = sorted.findIndex(p => p.id === myId);
-            if (meIndex >= 10) shown.push(sorted[meIndex]);
+            // All-time high scores (most tags in one session), top LB_SHORT until "Show more"
+            const myKey = myId !== null ? myName.toLowerCase() : '';
+            const shown = topScores.map((s, i) => ({ ...s, rank: i + 1 })).slice(0, lbExpanded ? topScores.length : LB_SHORT);
+            const meIndex = myKey ? topScores.findIndex(s => s.name.toLowerCase() === myKey) : -1;
+            if (meIndex >= shown.length) shown.push({ ...topScores[meIndex], rank: meIndex + 1 });
 
-            rows.replaceChildren(...shown.map(p => {
+            rows.replaceChildren(...shown.map(s => {
                 const row = document.createElement('div');
-                row.className = 'lb-row' + (p.id === myId ? ' me' : '');
+                row.className = 'lb-row' + (s.name.toLowerCase() === myKey ? ' me' : '');
                 const rank = document.createElement('span');
                 rank.className = 'rank';
-                rank.textContent = sorted.indexOf(p) + 1;
+                rank.textContent = s.rank;
                 const name = document.createElement('span');
                 name.className = 'name';
-                name.textContent = p.name;
-                if (p.bot) name.classList.add('bot');
+                name.textContent = s.name;
                 const kills = document.createElement('span');
                 kills.className = 'kills';
-                kills.textContent = p.kills;
+                kills.textContent = s.kills;
                 row.append(rank, name, kills);
                 return row;
             }));
             if (shown.length === 0) {
                 const empty = document.createElement('div');
                 empty.className = 'lb-empty';
-                empty.textContent = 'No one driving yet. Be the first!';
+                empty.textContent = 'No tags yet. Be the first on the board!';
                 rows.append(empty);
             }
+            rows.classList.toggle('expanded', lbExpanded);
+            toggle.hidden = topScores.length <= LB_SHORT;
+            toggle.textContent = lbExpanded ? 'Show less' : `Show top ${topScores.length}`;
+            toggle.setAttribute('aria-expanded', lbExpanded);
         }
+
+        document.getElementById('lb-toggle').addEventListener('click', () => {
+            lbExpanded = !lbExpanded;
+            if (!lbExpanded) document.getElementById('lb-rows').scrollTop = 0;
+            renderLeaderboard();
+        });
 
         function updateMyStats() {
             const me = roster.get(myId);
@@ -3261,7 +3318,7 @@
             if (IS_TOUCH) {
                 setupTouchControls();
             } else {
-                window.addEventListener('mousedown', () => { sound.init(); if (gameActive) keys.space = true; });
+                window.addEventListener('mousedown', (e) => { if (e.target.closest('#leaderboard')) return; sound.init(); if (gameActive) keys.space = true; });
                 window.addEventListener('mouseup', () => keys.space = false);
             }
 

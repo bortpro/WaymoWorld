@@ -26,11 +26,17 @@ export function updateMyStats() {
     $('deaths-val').textContent = me ? me.deaths : 0;
 }
 
+// The leaderboard lists all-time high scores (most tags in one session) from the server;
+// the header still shows who's online. It shows the top LB_SHORT until "Show more" is clicked.
+const LB_SHORT = 5;
+let lbExpanded = false;
+
 export function renderLeaderboard() {
-    const header = $('lb-online'), rows = $('lb-rows');
+    const header = $('lb-online'), rows = $('lb-rows'), toggle = $('lb-toggle');
     if (!G.connected) {
         header.textContent = 'Connecting…';
         rows.replaceChildren();
+        toggle.hidden = true;
         return;
     }
     const everyone = [...G.roster.values()];
@@ -38,25 +44,38 @@ export function renderLeaderboard() {
     // touch screens show this alone in a small collapsed pill, so keep it short there
     const online = G.isTouch ? `${n} online` : `${n} player${n === 1 ? '' : 's'} online`;
     header.textContent = online + (nBots ? ` · ${nBots} bots` : '');
-    const sorted = everyone.sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
-    const shown = sorted.slice(0, 10);
-    const meIndex = sorted.findIndex(p => p.id === G.myId);
-    if (meIndex >= 10) shown.push(sorted[meIndex]);
-    rows.replaceChildren(...shown.map(p => {
+
+    const top = G.top, myKey = G.myName.toLowerCase();
+    const shown = top.map((s, i) => ({ ...s, rank: i + 1 })).slice(0, lbExpanded ? top.length : LB_SHORT);
+    const meIndex = myKey ? top.findIndex(s => s.name.toLowerCase() === myKey) : -1;
+    if (meIndex >= shown.length) shown.push({ ...top[meIndex], rank: meIndex + 1 });
+    rows.replaceChildren(...shown.map(s => {
         const row = document.createElement('div');
-        row.className = 'lb-row' + (p.id === G.myId ? ' me' : '');
-        const rank = document.createElement('span'); rank.className = 'rank'; rank.textContent = sorted.indexOf(p) + 1;
-        const name = document.createElement('span'); name.className = 'name' + (p.bot ? ' bot' : ''); name.textContent = p.name;
-        const kills = document.createElement('span'); kills.className = 'kills'; kills.textContent = p.kills;
+        row.className = 'lb-row' + (s.name.toLowerCase() === myKey ? ' me' : '');
+        const rank = document.createElement('span'); rank.className = 'rank'; rank.textContent = s.rank;
+        const name = document.createElement('span'); name.className = 'name'; name.textContent = s.name;
+        const kills = document.createElement('span'); kills.className = 'kills'; kills.textContent = s.kills;
         row.append(rank, name, kills);
         return row;
     }));
     if (!shown.length) {
         const empty = document.createElement('div');
         empty.className = 'lb-empty';
-        empty.textContent = 'No one driving yet. Be the first!';
+        empty.textContent = 'No tags yet. Be the first on the board!';
         rows.append(empty);
     }
+    rows.classList.toggle('expanded', lbExpanded);
+    toggle.hidden = top.length <= LB_SHORT;
+    toggle.textContent = lbExpanded ? 'Show less' : `Show top ${top.length}`;
+    toggle.setAttribute('aria-expanded', lbExpanded);
+}
+
+export function setupLeaderboard() {
+    $('lb-toggle').addEventListener('click', () => {
+        lbExpanded = !lbExpanded;
+        if (!lbExpanded) $('lb-rows').scrollTop = 0;
+        renderLeaderboard();
+    });
 }
 
 export function damageFlash() {
@@ -199,7 +218,7 @@ export function setupInput(onCycleQuality) {
     window.addEventListener('blur', () => Object.keys(keys).forEach(k => (keys[k] = false)));
     if (G.isTouch) setupTouchControls();
     else {
-        window.addEventListener('mousedown', (e) => { if (e.target.closest('#overlay')) return; sound.init(); if (G.gameActive) keys.space = true; });
+        window.addEventListener('mousedown', (e) => { if (e.target.closest('#overlay, #leaderboard')) return; sound.init(); if (G.gameActive) keys.space = true; });
         window.addEventListener('mouseup', () => (keys.space = false));
     }
 }
@@ -261,7 +280,7 @@ function setupTouchControls() {
     // The leaderboard starts collapsed to its online count (CSS); tapping the header expands it
     const lb = $('leaderboard'), lbHead = $('lb-head');
     lbHead.setAttribute('role', 'button');
-    lbHead.setAttribute('aria-controls', 'lb-rows');
+    lbHead.setAttribute('aria-controls', 'lb-body');
     lbHead.setAttribute('aria-expanded', 'false');
     lbHead.addEventListener('click', () => {
         const open = lb.classList.toggle('open');
