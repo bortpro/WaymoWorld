@@ -84,12 +84,12 @@
         .feed-item.bad { border-left-color: var(--pink); }
         @keyframes feed { 0% { opacity: 0; transform: translateX(-12px); } 8% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
 
-        /* Top right: your current score, then the HIGH SCORES board */
+        /* Top right, one panel: who's online, your current score, then the HIGH SCORES board */
         #top-right {
             position: fixed; top: calc(18px + var(--safe-t)); right: calc(20px + var(--safe-r));
-            width: 236px; z-index: 11; pointer-events: none; display: flex; flex-direction: column; gap: 10px;
+            width: 236px; z-index: 11; pointer-events: none;
         }
-        #score-card { padding: 10px 14px; }
+        #score-card, #lb-body { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--edge); }
         body:not(.playing) #score-card { display: none; }
         .sc-main { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
         .sc-main .k { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
@@ -97,7 +97,7 @@
         #score-hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
         #score-hint:empty { display: none; }
         #leaderboard { padding: 12px 14px; font-size: 13px; }
-        #lb-head { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px solid var(--edge); }
+        #lb-head { display: flex; align-items: center; gap: 8px; }
         #lb-online {
             flex: 1; display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600;
             letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
@@ -239,9 +239,9 @@
         body.touch .stat .k { font-size: 8px; }
         body.touch .stats { gap: 12px; padding-left: 10px; }
         /* Leaderboard: collapsed to a pill with the online count; tap it to expand the list */
-        /* score sits left of the leaderboard pill, both pinned to the top edge */
-        body.touch #top-right { top: calc(8px + var(--safe-t)); right: calc(8px + var(--safe-r)); width: auto; flex-direction: row-reverse; align-items: flex-start; gap: 8px; }
-        body.touch #score-card { padding: 7px 10px; }
+        /* the score stays visible in the collapsed pill, under the online count */
+        body.touch #top-right { top: calc(8px + var(--safe-t)); right: calc(8px + var(--safe-r)); width: auto; }
+        body.touch #score-card, body.touch #lb-body { margin-top: 6px; padding-top: 6px; }
         body.touch .sc-main .k { font-size: 9px; letter-spacing: 0.08em; }
         body.touch #score-val { font-size: 17px; }
         body.touch #score-hint { display: none; }
@@ -255,7 +255,6 @@
             border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg);
         }
         body.touch #leaderboard.open .lb-chevron { transform: rotate(-135deg); margin-bottom: -3px; }
-        body.touch #leaderboard:not(.open) #lb-head { padding-bottom: 0; margin-bottom: 0; border-bottom: none; }
         body.touch #leaderboard:not(.open) #lb-body { display: none; }
         body.touch #lb-toggle { padding-top: 8px; }   /* bigger tap target */
         body.touch #kill-feed { top: calc(64px + var(--safe-t)); left: calc(10px + var(--safe-l)); }
@@ -313,12 +312,12 @@
     </div>
 
     <div id="top-right">
-        <div id="score-card" class="panel">
-            <div class="sc-main"><span class="k">Score</span><span id="score-val">0</span></div>
-            <div id="score-hint"></div>
-        </div>
         <div id="leaderboard" class="panel">
             <div id="lb-head"><div id="lb-online">Connecting…</div><span class="lb-chevron" aria-hidden="true"></span></div>
+            <div id="score-card">
+                <div class="sc-main"><span class="k">Score</span><span id="score-val">0</span></div>
+                <div id="score-hint"></div>
+            </div>
             <div id="lb-body">
                 <div id="lb-title">High Scores</div>
                 <div id="lb-rows"></div>

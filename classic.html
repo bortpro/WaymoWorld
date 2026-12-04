@@ -228,7 +228,7 @@
             font-size: 12px;
             color: #9ab;
         }
-        /* Top right: your current score, then the HIGH SCORES board */
+        /* Top right, one panel: who's online, your current score, then the HIGH SCORES board */
         #top-right {
             position: absolute;
             top: 20px;
@@ -236,16 +236,11 @@
             width: 230px;
             z-index: 11;
             pointer-events: none;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
         }
-        #score-card {
-            background: rgba(5, 12, 24, 0.76);
-            border: 1px solid rgba(0, 240, 255, 0.35);
-            border-radius: 10px;
-            padding: 10px 14px;
-            color: #fff;
+        #score-card, #lb-body {
+            margin-top: 9px;
+            padding-top: 9px;
+            border-top: 1px solid rgba(0, 240, 255, 0.2);
         }
         body:not(.playing) #score-card { display: none; }
         .sc-main { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -270,9 +265,6 @@
             text-transform: uppercase;
             letter-spacing: 1px;
             color: #00f0ff;
-            padding-bottom: 8px;
-            margin-bottom: 6px;
-            border-bottom: 1px solid rgba(0, 240, 255, 0.2);
         }
         #lb-online::before {
             content: '';
@@ -487,13 +479,12 @@
             top: calc(8px + env(safe-area-inset-top));
             right: calc(8px + env(safe-area-inset-right));
             width: 150px;
-            gap: 6px;
         }
         body.touch #leaderboard {
             padding: 6px 10px;
             font-size: 11px;
         }
-        body.touch #score-card { padding: 5px 10px; }
+        body.touch #score-card, body.touch #lb-body { margin-top: 6px; padding-top: 6px; }
         body.touch #score-val { font-size: 18px; }
         body.touch #score-hint { font-size: 9px; margin-top: 2px; }
         body.touch .hud-bottom {
@@ -613,15 +604,17 @@
     </div>
 
     <div id="top-right">
-        <div id="score-card">
-            <div class="sc-main"><span>Score</span><span id="score-val">0</span></div>
-            <div id="score-hint"></div>
-        </div>
         <div id="leaderboard">
             <div id="lb-online">Connecting…</div>
-            <div id="lb-title">High Scores</div>
-            <div id="lb-rows"></div>
-            <button id="lb-toggle" type="button" aria-controls="lb-rows" hidden></button>
+            <div id="score-card">
+                <div class="sc-main"><span>Score</span><span id="score-val">0</span></div>
+                <div id="score-hint"></div>
+            </div>
+            <div id="lb-body">
+                <div id="lb-title">High Scores</div>
+                <div id="lb-rows"></div>
+                <button id="lb-toggle" type="button" aria-controls="lb-rows" hidden></button>
+            </div>
         </div>
     </div>
 
