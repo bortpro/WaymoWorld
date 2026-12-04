@@ -296,6 +296,7 @@ function tryHit(shooter, target, now) {
 
   stats.kills++;
   shooter.kills++;
+  target.kills = 0; // score is tags in the current life; high scores keep the best run
   target.deaths++;
   target.hp = MAX_HP;
   target.spawnedAt = now;
@@ -330,7 +331,7 @@ const handlers = {
     recordJoin(typeof msg.cid === 'string' && CLIENT_ID_RE.test(msg.cid) ? msg.cid : `ip:${ws.meta.ip}`);
     console.log(`join #${p.id} "${p.name}", players: ${players.size}`);
     logEvent('join', { id: p.id, name: p.name });
-    send(ws, { type: 'joined', id: p.id, name: p.name });
+    send(ws, { type: 'joined', id: p.id, name: p.name, ranked: !p.autoName });
     broadcast({ type: 'join', player: publicPlayer(p) });
   },
 

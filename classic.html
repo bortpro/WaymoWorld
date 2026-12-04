@@ -228,12 +228,32 @@
             font-size: 12px;
             color: #9ab;
         }
-        #leaderboard {
+        /* Top right: your current score, then the HIGH SCORES board */
+        #top-right {
             position: absolute;
             top: 20px;
             right: 20px;
             width: 230px;
             z-index: 11;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        #score-card {
+            background: rgba(5, 12, 24, 0.76);
+            border: 1px solid rgba(0, 240, 255, 0.35);
+            border-radius: 10px;
+            padding: 10px 14px;
+            color: #fff;
+        }
+        body:not(.playing) #score-card { display: none; }
+        .sc-main { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+        .sc-main span:first-child { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #00f0ff; }
+        #score-val { font-size: 26px; font-weight: bold; line-height: 1; }
+        #score-hint { font-size: 11px; color: #889; margin-top: 4px; }
+        #score-hint:empty { display: none; }
+        #leaderboard {
             background: rgba(5, 12, 24, 0.76);
             border: 1px solid rgba(0, 240, 255, 0.35);
             border-radius: 10px;
@@ -463,13 +483,19 @@
         body.touch .stat span { font-size: 9px; }
         body.touch #kill-feed { top: 56px; left: calc(16px + env(safe-area-inset-left)); }
         body.touch .feed-item { font-size: 11px; padding: 3px 10px; }
-        body.touch #leaderboard {
+        body.touch #top-right {
             top: calc(8px + env(safe-area-inset-top));
             right: calc(8px + env(safe-area-inset-right));
             width: 150px;
+            gap: 6px;
+        }
+        body.touch #leaderboard {
             padding: 6px 10px;
             font-size: 11px;
         }
+        body.touch #score-card { padding: 5px 10px; }
+        body.touch #score-val { font-size: 18px; }
+        body.touch #score-hint { font-size: 9px; margin-top: 2px; }
         body.touch .hud-bottom {
             justify-content: center;
             gap: 14px;
@@ -509,7 +535,7 @@
             body.touch #minimap {
                 position: fixed;
                 top: calc(8px + env(safe-area-inset-top));
-                right: calc(188px + env(safe-area-inset-right)); /* leaderboard: 8px inset + 150px + 2*(10px pad + 1px border) + 8px gap */
+                right: calc(166px + env(safe-area-inset-right)); /* score + leaderboard column: 8px inset + 150px + 8px gap */
                 height: 80px !important;
             }
             body.touch #kill-feed {
@@ -522,7 +548,7 @@
         @media (orientation: portrait) {
             /* Narrow screen: drop the title and move bars + minimap up into the sky, clear of the car and thumbs */
             body.touch .title-box { display: none; }
-            body.touch #leaderboard { width: 130px; }
+            body.touch #top-right { width: 130px; }
             body.touch .hud-bottom {
                 position: absolute;
                 top: calc(64px + env(safe-area-inset-top));
@@ -558,10 +584,6 @@
             </div>
             <div class="stats-box">
                 <div class="stat">
-                    <div id="score-val">0</div>
-                    <span>Tags (Kills)</span>
-                </div>
-                <div class="stat">
                     <div id="deaths-val">0</div>
                     <span>Deaths</span>
                 </div>
@@ -590,11 +612,17 @@
         </div>
     </div>
 
-    <div id="leaderboard">
-        <div id="lb-online">Connecting…</div>
-        <div id="lb-title">All-time most tags</div>
-        <div id="lb-rows"></div>
-        <button id="lb-toggle" type="button" aria-controls="lb-rows" hidden></button>
+    <div id="top-right">
+        <div id="score-card">
+            <div class="sc-main"><span>Score</span><span id="score-val">0</span></div>
+            <div id="score-hint"></div>
+        </div>
+        <div id="leaderboard">
+            <div id="lb-online">Connecting…</div>
+            <div id="lb-title">High Scores</div>
+            <div id="lb-rows"></div>
+            <button id="lb-toggle" type="button" aria-controls="lb-rows" hidden></button>
+        </div>
     </div>
 
     <div id="touch-controls">
@@ -785,7 +813,9 @@
             } catch { return null; }
         })();
         const roster = new Map();         // id -> { id, name, kills, deaths, vehicle }
-        let topScores = [];               // all-time leaderboard from the server: [{ name, kills }], best first
+        let topScores = [];               // high scores from the server: [{ name, kills }], best first
+        let ranked = false;               // our name can make high scores (false for the default USER-NN names)
+        const TOP_MAX = 50;               // high scores kept by the server (TOP_MAX in backend/src/db.js)
         const LB_SHORT = 5;
         let lbExpanded = false;
         const remoteVehicles = new Set(); // Vehicle instances driven by other players
@@ -3013,12 +3043,14 @@
 
             top(msg) {
                 topScores = msg.top;
+                updateMyStats();
                 renderLeaderboard();
             },
 
             joined(msg) {
                 myId = msg.id;
                 myName = msg.name;
+                ranked = !!msg.ranked;
                 updateMyStats();
                 renderLeaderboard();
             },
@@ -3083,7 +3115,7 @@
                 const killer = roster.get(msg.killer);
                 const victim = roster.get(msg.victim);
                 if (killer) killer.kills = msg.killerKills;
-                if (victim) victim.deaths = msg.victimDeaths;
+                if (victim) { victim.deaths = msg.victimDeaths; victim.kills = 0; }  // dying resets your score
 
                 const victimVehicle = msg.victim === myId ? player : victim?.vehicle;
                 if (victimVehicle && (gameActive || victimVehicle !== player)) {
@@ -3136,8 +3168,8 @@
             const nBots = everyone.length - n;
             header.textContent = `${n} player${n === 1 ? '' : 's'} online` + (nBots ? ` · ${nBots} bots` : '');
 
-            // All-time high scores (most tags in one session), top LB_SHORT until "Show more"
-            const myKey = myId !== null ? myName.toLowerCase() : '';
+            // High scores (most tags in one life), top LB_SHORT until "Show more"
+            const myKey = myId !== null && ranked ? myName.toLowerCase() : '';
             const shown = topScores.map((s, i) => ({ ...s, rank: i + 1 })).slice(0, lbExpanded ? topScores.length : LB_SHORT);
             const meIndex = myKey ? topScores.findIndex(s => s.name.toLowerCase() === myKey) : -1;
             if (meIndex >= shown.length) shown.push({ ...topScores[meIndex], rank: meIndex + 1 });
@@ -3177,8 +3209,20 @@
 
         function updateMyStats() {
             const me = roster.get(myId);
-            document.getElementById('score-val').innerText = me ? me.kills : 0;
+            const kills = me ? me.kills : 0;
+            document.getElementById('score-val').innerText = kills;
             document.getElementById('deaths-val').innerText = me ? me.deaths : 0;
+            document.getElementById('score-hint').textContent = scoreHint(kills);
+        }
+
+        // One line under the score: your place on HIGH SCORES, or how far you are from it.
+        function scoreHint(kills) {
+            if (!ranked) return 'Pick a name to make High Scores';
+            const key = myName.toLowerCase();
+            const rank = topScores.findIndex(s => s.name.toLowerCase() === key);
+            if (rank >= 0) return `Best ${topScores[rank].kills} · #${rank + 1}`;
+            const need = (topScores.length < TOP_MAX ? 1 : topScores[TOP_MAX - 1].kills + 1) - kills;
+            return `${need} more to make High Scores`;
         }
 
         // --- INITIALIZATION & GRAPHICS PIPELINE ---

@@ -71,7 +71,6 @@
         .stat { display: flex; flex-direction: column; align-items: flex-start; }
         .stat .v { font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700; line-height: 1; }
         .stat .k { font-size: 10px; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; margin-top: 4px; }
-        .stat.kills .v { color: var(--cyan); }
 
         #kill-feed {
             position: absolute; top: calc(86px + var(--safe-t)); left: calc(20px + var(--safe-l));
@@ -85,10 +84,19 @@
         .feed-item.bad { border-left-color: var(--pink); }
         @keyframes feed { 0% { opacity: 0; transform: translateX(-12px); } 8% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
 
-        #leaderboard {
+        /* Top right: your current score, then the HIGH SCORES board */
+        #top-right {
             position: fixed; top: calc(18px + var(--safe-t)); right: calc(20px + var(--safe-r));
-            width: 236px; padding: 12px 14px; font-size: 13px; z-index: 11; pointer-events: none;
+            width: 236px; z-index: 11; pointer-events: none; display: flex; flex-direction: column; gap: 10px;
         }
+        #score-card { padding: 10px 14px; }
+        body:not(.playing) #score-card { display: none; }
+        .sc-main { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+        .sc-main .k { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+        #score-val { font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 700; line-height: 1; color: var(--cyan); }
+        #score-hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+        #score-hint:empty { display: none; }
+        #leaderboard { padding: 12px 14px; font-size: 13px; }
         #lb-head { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px solid var(--edge); }
         #lb-online {
             flex: 1; display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600;
@@ -231,7 +239,13 @@
         body.touch .stat .k { font-size: 8px; }
         body.touch .stats { gap: 12px; padding-left: 10px; }
         /* Leaderboard: collapsed to a pill with the online count; tap it to expand the list */
-        body.touch #leaderboard { top: calc(8px + var(--safe-t)); right: calc(8px + var(--safe-r)); width: auto; padding: 8px 12px; font-size: 11px; }
+        /* score sits left of the leaderboard pill, both pinned to the top edge */
+        body.touch #top-right { top: calc(8px + var(--safe-t)); right: calc(8px + var(--safe-r)); width: auto; flex-direction: row-reverse; align-items: flex-start; gap: 8px; }
+        body.touch #score-card { padding: 7px 10px; }
+        body.touch .sc-main .k { font-size: 9px; letter-spacing: 0.08em; }
+        body.touch #score-val { font-size: 17px; }
+        body.touch #score-hint { display: none; }
+        body.touch #leaderboard { padding: 8px 12px; font-size: 11px; }
         body.touch #leaderboard.open { width: 170px; }
         body.touch #lb-head { position: relative; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
         body.touch #lb-head::after { content: ''; position: absolute; inset: -10px -14px; }   /* bigger tap target */
@@ -285,7 +299,6 @@
         <div id="brand" class="panel">
             <div class="logo">SF LASER <b>TAXI</b></div>
             <div class="stats">
-                <div class="stat kills"><span class="v" id="score-val">0</span><span class="k">Tags</span></div>
                 <div class="stat"><span class="v" id="deaths-val">0</span><span class="k">Deaths</span></div>
             </div>
         </div>
@@ -299,12 +312,18 @@
         <div id="minimap-wrap" class="panel"><canvas id="minimap"></canvas></div>
     </div>
 
-    <div id="leaderboard" class="panel">
-        <div id="lb-head"><div id="lb-online">Connecting…</div><span class="lb-chevron" aria-hidden="true"></span></div>
-        <div id="lb-body">
-            <div id="lb-title">All-time most tags</div>
-            <div id="lb-rows"></div>
-            <button id="lb-toggle" type="button" aria-controls="lb-rows" hidden></button>
+    <div id="top-right">
+        <div id="score-card" class="panel">
+            <div class="sc-main"><span class="k">Score</span><span id="score-val">0</span></div>
+            <div id="score-hint"></div>
+        </div>
+        <div id="leaderboard" class="panel">
+            <div id="lb-head"><div id="lb-online">Connecting…</div><span class="lb-chevron" aria-hidden="true"></span></div>
+            <div id="lb-body">
+                <div id="lb-title">High Scores</div>
+                <div id="lb-rows"></div>
+                <button id="lb-toggle" type="button" aria-controls="lb-rows" hidden></button>
+            </div>
         </div>
     </div>
 

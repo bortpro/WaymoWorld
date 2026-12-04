@@ -4,7 +4,7 @@ A multiplayer browser game: players drive robotaxis around San Francisco and sho
 
 ## Status
 
-- **Frontend** (`index.html` + `js/`): multiplayer game, rendered with Babylon.js 8.56.2 and CC0 Poly Haven assets. A start modal asks for a username; a leaderboard (top right) shows players online and the all-time high scores (most tags in one session, per username), top 5 with a toggle to show the top 50. Every other car is a real player (the old single-player bots were removed).
+- **Frontend** (`index.html` + `js/`): multiplayer game, rendered with Babylon.js 8.56.2 and CC0 Poly Haven assets. A start modal asks for a username; the top right shows your current score (tags since your last death) and a HIGH SCORES board (best single-life score per username), top 5 with a toggle to show the top 50. Every other car is a real player (the old single-player bots were removed).
 - **Backend** (`backend/`): WebSocket game server. Tracks players, broadcasts 20 Hz position snapshots, validates hits, and owns HP / kills / deaths.
 
 ## Deployments (Render)
@@ -84,7 +84,7 @@ Access: with no `DEBUG_TOKEN` env var set, it only answers direct localhost requ
 - **Remote cars** ease toward the latest snapshot, extrapolating with `speed` for up to 250 ms; a jump of more than 40 units snaps (respawn).
 - **Hits are detected by the shooter's client** (its own lasers vs. remote cars) and reported as `hit`. The server rejects a hit if there's no unspent shot from the last 2 s, the target is more than 320 units away, or the target is within 2 s of (re)spawning. Otherwise it applies 25 damage.
 - **5 server-driven bots** (`BOT_NAMES` in `backend/src/server.js`) are always in the game. They use the same entity shape as players (`bot: true` in `welcome`/`join`), so snapshots, the leaderboard, and hits treat them the same. Bots drive intersection to intersection along street centerlines (`x, z = -585 + 100k`, which have no collision boxes), mostly toward the nearest human. They only fire straight down their own street, since that's guaranteed line of sight. The server can't see lasers, so the **victim's client** reports a bot laser hitting it with `botHit`, which goes through the same validation as `hit`. The server keeps its own copy of `getElevation()` for bot laser origins and aim, and it must match `js/shared.js` exactly.
-- **All-time leaderboard.** Each username's best single-session kill count is kept in the `high_scores` Postgres table (keyed by lowercased name; `recordScore()` in `backend/src/db.js`, flushed every 2 s). Bots and default `USER-NN` names are excluded. Without `DATABASE_URL` it lives in memory only.
+- **High scores.** A player's `kills` is their current score and resets to 0 when they die. Each username's best score is kept in the `high_scores` Postgres table (keyed by lowercased name; `recordScore()` in `backend/src/db.js`, flushed every 2 s). Bots and default `USER-NN` names are excluded. Without `DATABASE_URL` it lives in memory only.
 - **The server owns HP, kills, and deaths.** At 0 HP it broadcasts `kill`, resets the victim to 100 HP, and heals the killer by 25. The victim's client picks a new random spawn point.
 - **The city is generated with a seeded RNG** (`cityRandom`, seed 415), so building heights, and therefore laser collisions, match on every client. Facade textures and other cosmetic detail use their own fixed seeds, so every client also sees the same city.
 - Clients on the start modal are connected but not joined: they receive all broadcasts (remote cars drive around behind the modal), but aren't in the roster.
@@ -107,14 +107,14 @@ Server → client:
 
 | type | fields | notes |
 |---|---|---|
-| `welcome` | `players: [{id,name,kills,deaths,x,z,a,s,hp,bot}], top` | on connect; includes bots. `top` is the all-time board, as in `top` below |
-| `joined` | `id, name` | reply to your `join` (with the sanitized name) |
+| `welcome` | `players: [{id,name,kills,deaths,x,z,a,s,hp,bot}], top` | on connect; includes bots. `top` is the high-score board, as in `top` below |
+| `joined` | `id, name, ranked` | reply to your `join` (with the sanitized name); `ranked` is false for default `USER-NN` names, which can't make high scores |
 | `join` / `leave` | `player` / `id` | broadcast to everyone, including the joiner |
 | `snap` | `p: [[id,x,z,a,s,hp], ...]` | 20 Hz, all joined players and bots; sent whenever any socket is connected |
 | `shoot` | `id, p, d` | to everyone except the shooter |
 | `hp` | `id, hp, by?` | after damage or the kill heal |
-| `kill` | `killer, victim, killerKills, victimDeaths` | |
-| `top` | `top: [{name, kills}]` | all-time leaderboard (top 50, best first), broadcast when a kill changes it |
+| `kill` | `killer, victim, killerKills, victimDeaths` | the victim's `kills` (current score) resets to 0 |
+| `top` | `top: [{name, kills}]` | high scores (top 50, best first), broadcast when a kill changes it |
 | `error` | `error` | e.g. invalid JSON |
 
 ## Frontend (Babylon.js): handoff notes

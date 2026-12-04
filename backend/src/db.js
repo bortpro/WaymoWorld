@@ -31,7 +31,7 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS high_scores (
     name_key text PRIMARY KEY,          -- lower(name): one record per username, case-insensitive
     name text NOT NULL,                 -- as last spelled
-    kills int NOT NULL,                 -- most kills in a single session
+    kills int NOT NULL,                 -- most kills in a single life
     updated_at timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS high_scores_kills_idx ON high_scores (kills DESC, updated_at);
@@ -148,7 +148,7 @@ async function flushEvents() {
   }
 }
 
-// A player's session kill count went up. Saves it if it beats their record, and
+// A player's current score (kills since their last death) went up. Saves it if it beats their record, and
 // returns true if the all-time top list changed (so the server should broadcast it).
 export function recordScore(name, kills) {
   const key = name.toLowerCase();

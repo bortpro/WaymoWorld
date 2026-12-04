@@ -107,11 +107,13 @@ const handlers = {
     },
     top(msg) {
         G.top = msg.top;
+        hooks.stats();
         hooks.roster();
     },
     joined(msg) {
         G.myId = msg.id;
         G.myName = msg.name;
+        G.ranked = !!msg.ranked;
         hooks.stats();
         hooks.roster();
     },
@@ -156,7 +158,7 @@ const handlers = {
     kill(msg) {
         const killer = G.roster.get(msg.killer), victim = G.roster.get(msg.victim);
         if (killer) killer.kills = msg.killerKills;
-        if (victim) victim.deaths = msg.victimDeaths;
+        if (victim) { victim.deaths = msg.victimDeaths; victim.kills = 0; }  // dying resets your score
         const victimVehicle = msg.victim === G.myId ? G.player : victim?.vehicle;
         if (victimVehicle && (G.gameActive || victimVehicle !== G.player)) hooks.boom(victimVehicle);
 

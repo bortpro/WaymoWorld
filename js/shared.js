@@ -85,7 +85,8 @@ export const G = {
     lasers: [],
     remoteVehicles: new Set(),
     roster: new Map(),    // id -> { id, name, kills, deaths, bot, vehicle }
-    top: [],              // all-time leaderboard from the server: [{ name, kills }], best first
+    top: [],              // high scores from the server: [{ name, kills }], best first
+    ranked: false,        // our name can make high scores (false for the default USER-NN names)
     myId: null,
     myName: '',
     gameActive: false,
