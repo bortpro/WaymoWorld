@@ -1613,7 +1613,7 @@
             }
 
             handlePlayerInput(dt) {
-                let currentMax = keys.shift && this.energy > 5 ? this.maxSpeed * 1.38 : this.maxSpeed;
+                let currentMax = keys.shift && this.energy > 5 ? this.maxSpeed * 1.656 : this.maxSpeed; // boost top speed
                 if (keys.shift && Math.abs(this.speed) > 8) {
                     this.energy = Math.max(0, this.energy - 28 * dt);
                     if (Math.random() > 0.45) {

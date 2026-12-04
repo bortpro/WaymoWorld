@@ -189,7 +189,7 @@ export class Vehicle {
 
     handlePlayerInput(dt) {
         const keys = G.keys;
-        const currentMax = keys.shift && this.energy > 5 ? this.maxSpeed * 1.38 : this.maxSpeed;
+        const currentMax = keys.shift && this.energy > 5 ? this.maxSpeed * 1.656 : this.maxSpeed; // boost top speed
         this.boosting = keys.shift && Math.abs(this.speed) > 8 && this.energy > 5;
         if (this.boosting) {
             this.energy = Math.max(0, this.energy - 28 * dt);

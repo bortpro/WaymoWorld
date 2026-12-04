@@ -184,7 +184,7 @@ Other clients and the server assume these exact values. Change them only togethe
   style) and push a 54 × 54 box, Salesforce (7, 5) included; every other block is four 27 × 27 houses consuming 2 each.
   Visual detail is free to change; **never add or remove `cityRandom()` calls**. Use the cosmetic RNG (`rnd`, seed
   2718) or a new `mulberry32` for anything visual.
-- Vehicle tuning (`maxSpeed 72`, `accel 64`, `handling 2.85`, friction `0.45^dt`, boost ×1.38), collision radii
+- Vehicle tuning (`maxSpeed 72`, `accel 64`, `handling 2.85`, friction `0.45^dt`, boost ×1.656), collision radii
   (2.75 test / 2.85 push-out), laser speed 240 and life 1.15 s, aim-assist cone 0.30 rad / 140 units, fire cooldown
   0.22 s / 14 energy, and spawn protection 2 s are all carried over from the original game. Hits are client-detected,
   so changing them changes the game for everyone.
