@@ -92,7 +92,8 @@ export const G = {
     gameActive: false,
     connected: false,
     time: 0,              // seconds since start (replaces THREE.Clock)
-    keys: { w: false, a: false, s: false, d: false, space: false, shift: false },
+    keys: { w: false, a: false, s: false, d: false, space: false, shift: false, z: false, x: false },   // z, x: roadster thrusters
+    camKick: 0,           // set by gameplay to shake the camera; main.js consumes it
     joy: { throttle: 0, steer: 0 },
     isTouch: false,
 };

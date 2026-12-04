@@ -25,6 +25,48 @@ export class SoundEngine {
         this.engineOsc.frequency.setTargetAtTime(80 + Math.abs(speedRatio) * 280, this.ctx.currentTime, 0.1);
         this.engineGain.gain.setTargetAtTime(0.015 + Math.abs(speedRatio) * 0.04, this.ctx.currentTime, 0.1);
     }
+    // Roadster thrusters: a hiss of filtered noise, level 0..1
+    setThrust(level) {
+        if (!this.ctx) return;
+        if (!this.thrustGain) {
+            if (level <= 0) return;
+            const n = this.ctx.sampleRate;
+            const buffer = this.ctx.createBuffer(1, n, n);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < n; i++) data[i] = Math.random() * 2 - 1;
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+            noise.loop = true;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.value = 700;
+            filter.Q.value = 0.5;
+            this.thrustGain = this.ctx.createGain();
+            this.thrustGain.gain.value = 0;
+            noise.connect(filter);
+            filter.connect(this.thrustGain);
+            this.thrustGain.connect(this.ctx.destination);
+            noise.start();
+        }
+        this.thrustGain.gain.setTargetAtTime(Math.min(1.2, level) * 0.11, this.ctx.currentTime, 0.04);
+    }
+    playUnlock() {
+        if (!this.ctx) return;
+        [392, 523.25, 659.25, 783.99, 1046.5].forEach((hz, i) => {
+            const t = this.ctx.currentTime + i * 0.09;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.value = hz;
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.exponentialRampToValueAtTime(0.12, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.42);
+        });
+    }
     playLaser(isPlayer = true) {
         if (!this.ctx) return;
         const osc = this.ctx.createOscillator();

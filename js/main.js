@@ -7,6 +7,7 @@ import { buildProps, updateSignals, buildCableCars } from './props.js';
 import { Vehicle, Laser, initFx, updateLasers, updateFx, burst, explosion } from './game.js';
 import { connect, sendState, sendJoin } from './net.js';
 import { sound } from './sound.js';
+import { loadRoadster } from './roadster.js';
 import * as hud from './hud.js';
 
 const V = (x, y, z) => new BABYLON.Vector3(x, y, z);
@@ -251,12 +252,57 @@ function downgrade(reason) {
     return false;
 }
 
-function toast(text) {
+function toast(text, ms = 3500) {
     const t = document.getElementById('toast');
     t.textContent = text;
     t.classList.add('show');
     clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => t.classList.remove('show'), 3500);
+    toast.timer = setTimeout(() => t.classList.remove('show'), ms);
+}
+
+// --- Easter egg ----------------------------------------------------------------------------------
+// Typing "starman" or "dontpanic" while driving swaps the taxi for a flying roadster (js/roadster.js).
+// Typing it again brings the taxi back.
+
+function setupSecret() {
+    const CODES = ['starman', 'dontpanic'];
+    let typed = '', busy = false;
+    window.addEventListener('keydown', async (e) => {
+        if (!G.gameActive || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !/^[a-z]$/i.test(e.key)) return;
+        typed = (typed + e.key.toLowerCase()).slice(-12);
+        if (busy || !CODES.some(c => typed.endsWith(c))) return;
+        typed = '';
+        busy = true;
+        try { await toggleRoadster(); } finally { busy = false; }
+    });
+}
+
+async function toggleRoadster() {
+    const p = G.player;
+    if (p.fly) {
+        p.useCar(p.taxi, false);
+        burst(p.pos.add(V(0, 1.2, 0)), '#00e5ff', 40, 9);
+        toast('Back on the meter.');
+        return;
+    }
+    let car;
+    try { car = await loadRoadster(); } catch (err) {
+        console.warn('roadster failed to load', err);
+        toast('The roadster is still in orbit (it failed to load).');
+        return;
+    }
+    if (!G.gameActive || p.fly) return;
+    p.useCar(car, true);
+    // arrive with a hop
+    p.fly.airborne = true;
+    p.fly.vy = 16;
+    const at = p.pos.add(V(0, 1.2, 0));
+    burst(at, '#ff3b30', 70, 14, { life: 0.8, size: 0.6 });
+    burst(at, '#ffffff', 40, 9, { life: 0.6, size: 0.4 });
+    sound.playUnlock();
+    camState.shake = 0.6;
+    hud.addKillFeed("DON'T PANIC.", 'good');
+    toast('Roadster unlocked. Z and X fire the left and right thrusters.', 8000);
 }
 
 // --- Camera ------------------------------------------------------------------------------------
@@ -271,6 +317,7 @@ function updateCamera(dt) {
     // keep the camera out of buildings
     const m = 1.6;
     for (const b of G.buildings) {
+        if (desired.y > b.maxY + 1) continue;   // above the roof (roadster)
         if (desired.x + m > b.minX && desired.x - m < b.maxX && desired.z + m > b.minZ && desired.z - m < b.maxZ) {
             const dl = desired.x + m - b.minX, dr = b.maxX - (desired.x - m), dd = desired.z + m - b.minZ, du = b.maxZ - (desired.z - m);
             const mn = Math.min(dl, dr, dd, du);
@@ -286,6 +333,7 @@ function updateCamera(dt) {
     const targetDir = lookTarget.subtract(cam.position).normalize();
     camState.look = BABYLON.Vector3.Lerp(camState.look, targetDir, Math.min(1, 14 * dt)).normalize();
     let lookAt = cam.position.add(camState.look);
+    if (G.camKick) { camState.shake = Math.max(camState.shake, G.camKick); G.camKick = 0; }
     if (camState.shake > 0) {
         camState.shake = Math.max(0, camState.shake - dt * 2.5);
         const s = camState.shake * camState.shake * 0.12;
@@ -353,6 +401,7 @@ async function main() {
 
     hud.setupInput(() => downgrade(''));
     hud.setupLeaderboard();
+    setupSecret();
     document.getElementById('start-btn').addEventListener('click', startGame);
     const nameInput = document.getElementById('name-input');
     try { nameInput.value = localStorage.getItem('sflasertaxi-name') || ''; } catch {}
@@ -403,6 +452,7 @@ async function main() {
             const minDist = 3.4;
             G.remoteVehicles.forEach(v => {
                 const dx = G.player.pos.x - v.pos.x, dz = G.player.pos.z - v.pos.z, d2 = dx * dx + dz * dz;
+                if (G.player.pos.y - v.pos.y > 3) return;   // flying over them (roadster)
                 if (d2 < minDist * minDist && d2 > 0.001) {
                     const d = Math.sqrt(d2), o = minDist - d;
                     G.player.pos.x += dx / d * o;

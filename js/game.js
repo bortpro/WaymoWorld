@@ -9,6 +9,7 @@ import { createTaxi } from './car.js';
 import { netSend } from './net.js';
 import { sound } from './sound.js';
 import { radialCanvas } from './materials.js';
+import { newFlightState, flightAxes, stepFlight, updateRoadsterFx, stowRoadster } from './roadster.js';
 
 const V = (x, y, z) => new BABYLON.Vector3(x, y, z);
 const PLAYER_ACCENT = '#00e5ff', ENEMY_ACCENT = '#ff2d6f';
@@ -48,6 +49,8 @@ export class Vehicle {
         this.isPlayer = isPlayer;
         this.isRemote = !isPlayer;
         this.car = spawnTaxiMesh(isPlayer);
+        this.taxi = this.car;
+        this.fly = null;      // flight state while driving the roadster (js/roadster.js)
         this.root = this.car.root;
         this.root.rotationQuaternion = BABYLON.Quaternion.Identity();
 
@@ -79,18 +82,27 @@ export class Vehicle {
         if (this.isRemote) this.updateRemote(dt);
         else this.updateLocal(dt);
 
-        this.pos.y = getElevation(this.pos.x, this.pos.z);
+        if (!this.fly) this.pos.y = getElevation(this.pos.x, this.pos.z);   // the roadster's height comes from stepFlight
         this.root.position.copyFrom(this.pos);
 
-        // Align to the hill: right = normal x forward (matches the original three.js game's basis)
-        const forward = V(Math.sin(this.angle), 0, Math.cos(this.angle));
-        const normal = getTerrainNormal(this.pos.x, this.pos.z);
-        const projForward = forward.subtract(normal.scale(BABYLON.Vector3.Dot(forward, normal))).normalize();
-        const right = BABYLON.Vector3.Cross(normal, projForward).normalize();
         const m = BABYLON.Matrix.Identity();
-        BABYLON.Matrix.FromXYZAxesToRef(right, normal, projForward, m);
+        let turnRate = 15;
+        if (this.fly?.airborne) {
+            const ax = flightAxes(this);
+            BABYLON.Matrix.FromXYZAxesToRef(ax.left, ax.up, ax.fwd, m);
+            turnRate = 26;
+        } else {
+            // Align to the hill: right = normal x forward (matches the original three.js game's basis)
+            const forward = V(Math.sin(this.angle), 0, Math.cos(this.angle));
+            const onRoof = this.fly && this.pos.y > getElevation(this.pos.x, this.pos.z) + 0.5;
+            const normal = onRoof ? V(0, 1, 0) : getTerrainNormal(this.pos.x, this.pos.z);
+            const projForward = forward.subtract(normal.scale(BABYLON.Vector3.Dot(forward, normal))).normalize();
+            const right = BABYLON.Vector3.Cross(normal, projForward).normalize();
+            BABYLON.Matrix.FromXYZAxesToRef(right, normal, projForward, m);
+        }
         const target = BABYLON.Quaternion.FromRotationMatrix(m);
-        BABYLON.Quaternion.SlerpToRef(this.root.rotationQuaternion, target, Math.min(1, 15 * dt), this.root.rotationQuaternion);
+        BABYLON.Quaternion.SlerpToRef(this.root.rotationQuaternion, target, Math.min(1, turnRate * dt), this.root.rotationQuaternion);
+        if (this.fly) updateRoadsterFx(this, dt);
 
         // Wheels roll with speed; fronts steer toward the input
         const steerTarget = this.isPlayer ? this.steerInput * 0.42 : 0;
@@ -113,8 +125,9 @@ export class Vehicle {
     }
 
     moveWithSlidingCollision(dt) {
-        const vx = Math.sin(this.angle) * this.speed * dt;
-        const vz = Math.cos(this.angle) * this.speed * dt;
+        let vx = Math.sin(this.angle) * this.speed * dt;
+        let vz = Math.cos(this.angle) * this.speed * dt;
+        if (this.fly) { vx += this.fly.dvx * dt; vz += this.fly.dvz * dt; }   // sideways slide from rolled thrusters
         const minBound = -OFFSET + 12, maxBoundX = SHORE_X, maxBoundZ = OFFSET - 12;
         const tryX = clamp(this.pos.x + vx, minBound, maxBoundX);
         const tryZ = clamp(this.pos.z + vz, minBound, maxBoundZ);
@@ -133,6 +146,7 @@ export class Vehicle {
             this.angle += normalizeAngle(targetA - this.angle) * 4 * dt;
         } else {
             this.speed *= -0.35;
+            if (this.fly) this.fly.dvx = this.fly.dvz = 0;
         }
         this.resolveOverlap();
     }
@@ -140,6 +154,7 @@ export class Vehicle {
     resolveOverlap() {
         const r = 2.85;
         const push = (b, rad) => {
+            if (this.pos.y > b.maxY - 1) return false;   // flying over it (roadster)
             if (this.pos.x + rad > b.minX && this.pos.x - rad < b.maxX && this.pos.z + rad > b.minZ && this.pos.z - rad < b.maxZ) {
                 const dLeft = (this.pos.x + rad) - b.minX, dRight = b.maxX - (this.pos.x - rad);
                 const dDown = (this.pos.z + rad) - b.minZ, dUp = b.maxZ - (this.pos.z - rad);
@@ -161,6 +176,21 @@ export class Vehicle {
         this.handlePlayerInput(dt);
         this.speed *= Math.pow(0.45, dt);
         this.moveWithSlidingCollision(dt);
+        if (this.fly) stepFlight(this, dt);
+    }
+
+    // Swap the player's car model. Passing flight = true turns on the roadster's thrusters.
+    useCar(car, flight) {
+        if (car === this.car) return;
+        const shown = this.root.isEnabled(), q = this.root.rotationQuaternion;
+        this.root.setEnabled(false);
+        if (this.fly) stowRoadster(this.car);
+        this.car = car;
+        this.root = car.root;
+        this.root.rotationQuaternion = q.clone();
+        this.root.position.copyFrom(this.pos);
+        this.root.setEnabled(shown);
+        this.fly = flight ? newFlightState() : null;
     }
 
     updateRemote(dt) {
@@ -214,6 +244,7 @@ export class Vehicle {
     checkBuildingCollision(x, z) {
         const r = 2.75;
         for (const b of G.buildings) {
+            if (this.pos.y > b.maxY - 1) continue;       // flying over it (roadster)
             if (x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ) return true;
         }
         return false;
@@ -226,10 +257,18 @@ export class Vehicle {
         this.energy -= 14;
         sound.playLaser(true);
 
-        const spawnPos = this.pos.add(V(0, 2.02, 0));
         const forward = V(Math.sin(this.angle), 0, Math.cos(this.angle));
-        const normal = getTerrainNormal(this.pos.x, this.pos.z);
-        const dir = forward.subtract(normal.scale(BABYLON.Vector3.Dot(forward, normal))).normalize();
+        let spawnPos, dir;
+        if (this.fly?.airborne) {
+            // in the air the laser leaves along the nose, wherever that points
+            const ax = flightAxes(this);
+            spawnPos = this.pos.add(ax.up.scale(1.3));
+            dir = ax.fwd;
+        } else {
+            spawnPos = this.pos.add(V(0, 2.02, 0));
+            const normal = getTerrainNormal(this.pos.x, this.pos.z);
+            dir = forward.subtract(normal.scale(BABYLON.Vector3.Dot(forward, normal))).normalize();
+        }
 
         // Aim assist, same cone as the original three.js game
         let best = null, minAngle = 0.30;
@@ -263,6 +302,7 @@ export class Vehicle {
         if (this.pos.x > 315) this.pos.x = -85;
         this.angle = Math.floor(Math.random() * 4) * (Math.PI / 2);
         this.pos.y = getElevation(this.pos.x, this.pos.z);
+        if (this.fly) this.fly = newFlightState();
     }
 
     destroy() {

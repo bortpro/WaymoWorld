@@ -378,7 +378,7 @@ export function createTaxi(scene, { accentHex = '#00e5ff', sensors = true, paint
 }
 
 let blobMat = null;
-function contactShadowMaterial(scene) {
+export function contactShadowMaterial(scene) {
     if (blobMat) return blobMat;
     const c = document.createElement('canvas');
     c.width = c.height = 128;

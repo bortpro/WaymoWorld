@@ -212,6 +212,8 @@ export function setupInput(onCycleQuality) {
         if (c === 'KeyD' || c === 'ArrowRight') keys.d = down;
         if (c === 'Space') keys.space = down;
         if (c === 'ShiftLeft' || c === 'ShiftRight') keys.shift = down;
+        if (c === 'KeyZ') keys.z = down;     // roadster thrusters (js/roadster.js); no effect in a taxi
+        if (c === 'KeyX') keys.x = down;
         if (down && c === 'KeyG' && G.gameActive) onCycleQuality?.();
         if (G.gameActive && (c === 'Space' || c.startsWith('Arrow'))) e.preventDefault();
     };
