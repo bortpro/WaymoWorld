@@ -93,7 +93,7 @@
         body:not(.playing) #score-card { display: none; }
         .sc-main { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
         .sc-main .k { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
-        #score-val { font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 700; line-height: 1; color: var(--cyan); }
+        #score-val { font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--cyan); }
         #score-hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
         #score-hint:empty { display: none; }
         #leaderboard { padding: 12px 14px; font-size: 13px; }
@@ -243,7 +243,6 @@
         body.touch #top-right { top: calc(8px + var(--safe-t)); right: calc(8px + var(--safe-r)); width: auto; }
         body.touch #score-card, body.touch #lb-body { margin-top: 6px; padding-top: 6px; }
         body.touch .sc-main .k { font-size: 9px; letter-spacing: 0.08em; }
-        body.touch #score-val { font-size: 17px; }
         body.touch #score-hint { display: none; }
         body.touch #leaderboard { padding: 8px 12px; font-size: 11px; }
         body.touch #leaderboard.open { width: 170px; }
