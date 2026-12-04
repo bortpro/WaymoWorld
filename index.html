@@ -92,10 +92,8 @@
         #score-card, #lb-body { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--edge); }
         body:not(.playing) #score-card { display: none; }
         .sc-main { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-        .sc-main .k { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+        .sc-main .k { font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
         #score-val { font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--cyan); }
-        #score-hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
-        #score-hint:empty { display: none; }
         #leaderboard { padding: 12px 14px; font-size: 13px; }
         #lb-head { display: flex; align-items: center; gap: 8px; }
         #lb-online {
@@ -242,8 +240,7 @@
         /* the score stays visible in the collapsed pill, under the online count */
         body.touch #top-right { top: calc(8px + var(--safe-t)); right: calc(8px + var(--safe-r)); width: auto; }
         body.touch #score-card, body.touch #lb-body { margin-top: 6px; padding-top: 6px; }
-        body.touch .sc-main .k { font-size: 9px; letter-spacing: 0.08em; }
-        body.touch #score-hint { display: none; }
+        body.touch .sc-main .k { letter-spacing: 0.08em; }
         body.touch #leaderboard { padding: 8px 12px; font-size: 11px; }
         body.touch #leaderboard.open { width: 170px; }
         body.touch #lb-head { position: relative; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -315,7 +312,6 @@
             <div id="lb-head"><div id="lb-online">Connecting…</div><span class="lb-chevron" aria-hidden="true"></span></div>
             <div id="score-card">
                 <div class="sc-main"><span class="k">Score</span><span id="score-val">0</span></div>
-                <div id="score-hint"></div>
             </div>
             <div id="lb-body">
                 <div id="lb-title">High Scores</div>

@@ -20,25 +20,13 @@ export function addKillFeed(text, kind = '') {
     setTimeout(() => item.remove(), 4200);
 }
 
-const TOP_MAX = 50; // high scores kept by the server (TOP_MAX in backend/src/db.js)
-
 export function updateMyStats() {
     const me = G.roster.get(G.myId);
     const kills = me ? me.kills : 0;
     $('score-val').textContent = kills;
     $('deaths-val').textContent = me ? me.deaths : 0;
-    $('score-hint').textContent = scoreHint(G.top, G.myName, G.ranked, kills);
 }
 
-// One line under the score: your place on HIGH SCORES, or how far you are from it.
-function scoreHint(top, myName, ranked, kills) {
-    if (!ranked) return 'Pick a name to make High Scores';
-    const key = myName.toLowerCase();
-    const rank = top.findIndex(s => s.name.toLowerCase() === key);
-    if (rank >= 0) return `Best ${top[rank].kills} · #${rank + 1} in High Scores`;
-    const need = (top.length < TOP_MAX ? 1 : top[TOP_MAX - 1].kills + 1) - kills;
-    return `${need} more to make High Scores`;
-}
 
 // The leaderboard lists high scores (most tags in one life) from the server;
 // the header still shows who's online. It shows the top LB_SHORT until "Show more" is clicked.

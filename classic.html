@@ -244,10 +244,8 @@
         }
         body:not(.playing) #score-card { display: none; }
         .sc-main { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-        .sc-main span:first-child { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #00f0ff; }
+        .sc-main span:first-child { text-transform: uppercase; letter-spacing: 1px; color: #00f0ff; }
         #score-val { font-weight: bold; }
-        #score-hint { font-size: 11px; color: #889; margin-top: 4px; }
-        #score-hint:empty { display: none; }
         #leaderboard {
             background: rgba(5, 12, 24, 0.76);
             border: 1px solid rgba(0, 240, 255, 0.35);
@@ -485,7 +483,6 @@
             font-size: 11px;
         }
         body.touch #score-card, body.touch #lb-body { margin-top: 6px; padding-top: 6px; }
-        body.touch #score-hint { font-size: 9px; margin-top: 2px; }
         body.touch .hud-bottom {
             justify-content: center;
             gap: 14px;
@@ -607,7 +604,6 @@
             <div id="lb-online">Connecting…</div>
             <div id="score-card">
                 <div class="sc-main"><span>Score</span><span id="score-val">0</span></div>
-                <div id="score-hint"></div>
             </div>
             <div id="lb-body">
                 <div id="lb-title">High Scores</div>
@@ -807,7 +803,6 @@
         const roster = new Map();         // id -> { id, name, kills, deaths, vehicle }
         let topScores = [];               // high scores from the server: [{ name, kills }], best first
         let ranked = false;               // our name can make high scores (false for the default USER-NN names)
-        const TOP_MAX = 50;               // high scores kept by the server (TOP_MAX in backend/src/db.js)
         const LB_SHORT = 5;
         let lbExpanded = false;
         const remoteVehicles = new Set(); // Vehicle instances driven by other players
@@ -3204,18 +3199,8 @@
             const kills = me ? me.kills : 0;
             document.getElementById('score-val').innerText = kills;
             document.getElementById('deaths-val').innerText = me ? me.deaths : 0;
-            document.getElementById('score-hint').textContent = scoreHint(kills);
         }
 
-        // One line under the score: your place on HIGH SCORES, or how far you are from it.
-        function scoreHint(kills) {
-            if (!ranked) return 'Pick a name to make High Scores';
-            const key = myName.toLowerCase();
-            const rank = topScores.findIndex(s => s.name.toLowerCase() === key);
-            if (rank >= 0) return `Best ${topScores[rank].kills} · #${rank + 1}`;
-            const need = (topScores.length < TOP_MAX ? 1 : topScores[TOP_MAX - 1].kills + 1) - kills;
-            return `${need} more to make High Scores`;
-        }
 
         // --- INITIALIZATION & GRAPHICS PIPELINE ---
         function init() {
