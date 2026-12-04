@@ -302,8 +302,8 @@ function tryHit(shooter, target, now) {
   target.spawnedAt = now;
   shooter.hp = Math.min(MAX_HP, shooter.hp + KILL_HEAL);
   logEvent('kill', { killer: shooter.id, killerName: shooter.name, victim: target.id, victimName: target.name });
-  // All-time board: humans who picked a name (bots and default USER-NN names don't count)
-  if (!shooter.bot && !shooter.autoName && recordScore(shooter.name, shooter.kills)) {
+  // All-time board: every human, including default USER-NN names (bots don't count)
+  if (!shooter.bot && recordScore(shooter.name, shooter.kills)) {
     broadcast({ type: 'top', top: topScores() });
   }
   // Human victims pick their own respawn point client-side; bots respawn here.
@@ -325,13 +325,12 @@ const handlers = {
     const p = newEntity('');
     const chosen = cleanName(msg.name);
     p.name = chosen || `USER-${String(p.id % 100).padStart(2, '0')}`;
-    p.autoName = !chosen; // default names are shared by strangers, so they stay off the all-time board
     players.set(ws, p);
     // DAU counts joins; uDAU counts distinct browsers (or IPs for clients that don't send an ID).
     recordJoin(typeof msg.cid === 'string' && CLIENT_ID_RE.test(msg.cid) ? msg.cid : `ip:${ws.meta.ip}`);
     console.log(`join #${p.id} "${p.name}", players: ${players.size}`);
     logEvent('join', { id: p.id, name: p.name });
-    send(ws, { type: 'joined', id: p.id, name: p.name, ranked: !p.autoName });
+    send(ws, { type: 'joined', id: p.id, name: p.name, ranked: true });
     broadcast({ type: 'join', player: publicPlayer(p) });
   },
 

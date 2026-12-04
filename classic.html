@@ -814,7 +814,7 @@
         })();
         const roster = new Map();         // id -> { id, name, kills, deaths, vehicle }
         let topScores = [];               // high scores from the server: [{ name, kills }], best first
-        let ranked = false;               // our name can make high scores (false for the default USER-NN names)
+        let ranked = false;               // our name can make high scores (every joined player, default USER-NN names included)
         const LB_SHORT = 5;
         let lbExpanded = false;
         const remoteVehicles = new Set(); // Vehicle instances driven by other players
